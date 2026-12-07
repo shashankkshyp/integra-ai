@@ -43,6 +43,8 @@ src/
 
 For procedure inputs, authorization, return shapes, errors, and client examples,
 see the [tRPC API Reference](docs/trpc-api-reference.md).
+For URL-synced table filters, query-state parsing, and pagination, see the
+[Filtering and Pagination guide](docs/filtering-and-pagination.md).
 
 ## ⚙️ Environment Variables
 
