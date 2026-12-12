@@ -12,7 +12,9 @@ import {
   ClockFadingIcon,
   SparklesIcon,
   CopyIcon,
+  DownloadIcon,
 } from "lucide-react";
+import { useQuery } from "@tanstack/react-query";
 
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -25,12 +27,30 @@ import { format } from "date-fns";
 import { formatDuration } from "@/lib/utils";
 import { Transcript } from "./transcript";
 import { ChatProvider } from "./chat-provider";
+import { useTRPC } from "@/trpc/client";
+import {
+  createMeetingJson,
+  createMeetingMarkdown,
+  downloadMeetingExport,
+  getMeetingExportFilename,
+  type MeetingTranscriptEntry,
+} from "../../utils/meeting-export";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 
 interface Props {
   data: MeetingGetOne;
 }
 
 export const CompletedState = ({ data }: Props) => {
+  const trpc = useTRPC();
+  const { data: transcript } = useQuery(
+    trpc.meetings.getTranscript.queryOptions({ id: data.id })
+  );
   const [activeTab, setActiveTab] = useState("summary");
   const [currentTimeMs, setCurrentTimeMs] = useState<number | null>(null);
 
@@ -128,6 +148,24 @@ export const CompletedState = ({ data }: Props) => {
   const handleVideoError = () => {
     pendingSeekRef.current = null;
     toast.error("Unable to load the meeting recording.");
+  };
+
+  const handleExport = (exportFormat: "md" | "json") => {
+    const entries = (transcript ?? []) as MeetingTranscriptEntry[];
+    if (exportFormat === "md") {
+      downloadMeetingExport(
+        createMeetingMarkdown(data, entries),
+        getMeetingExportFilename(data, "md"),
+        "text/markdown;charset=utf-8"
+      );
+      return;
+    }
+
+    downloadMeetingExport(
+      JSON.stringify(createMeetingJson(data, entries), null, 2),
+      getMeetingExportFilename(data, "json"),
+      "application/json;charset=utf-8"
+    );
   };
 
   return (
@@ -240,16 +278,34 @@ export const CompletedState = ({ data }: Props) => {
                   <SparklesIcon className="size-4" />
                   <p>General summary</p>
                 </div>
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  onClick={() => void handleCopySummary()}
-                  aria-label="Copy meeting summary as Markdown"
-                >
-                  <CopyIcon aria-hidden="true" />
-                  Copy summary
-                </Button>
+                <div className="flex items-center gap-2">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() => void handleCopySummary()}
+                    aria-label="Copy meeting summary as Markdown"
+                  >
+                    <CopyIcon aria-hidden="true" />
+                    Copy summary
+                  </Button>
+                  <DropdownMenu modal={false}>
+                    <DropdownMenuTrigger asChild>
+                      <Button type="button" variant="outline" size="sm" aria-label="Export meeting">
+                        <DownloadIcon aria-hidden="true" />
+                        Export
+                      </Button>
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent align="end">
+                      <DropdownMenuItem onSelect={() => handleExport("md")}>
+                        Export as Markdown (.md)
+                      </DropdownMenuItem>
+                      <DropdownMenuItem onSelect={() => handleExport("json")}>
+                        Export as JSON (.json)
+                      </DropdownMenuItem>
+                    </DropdownMenuContent>
+                  </DropdownMenu>
+                </div>
               </div>
 
               <Badge
